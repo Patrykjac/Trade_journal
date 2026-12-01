@@ -76,6 +76,21 @@ public class DetailsModel : PageModel
         }
     }
 
+    public IActionResult OnPostDeleteEntry(Guid id, string date)
+    {
+        if (!Load(id))
+            return NotFound();
+
+        if (DateOnly.TryParseExact(
+                date, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+            && Account.RemoveEntry(parsed))
+        {
+            _repository.Update(Account);
+        }
+
+        return RedirectToPage(new { id });
+    }
+
     private bool Load(Guid id)
     {
         var account = _repository.GetById(id);

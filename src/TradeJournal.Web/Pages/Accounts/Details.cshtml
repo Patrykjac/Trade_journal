@@ -6,6 +6,9 @@
 
     string PnlClass(decimal value) =>
         value > 0 ? "text-success" : value < 0 ? "text-danger" : "";
+
+    string DayText(TradeJournal.Core.DayEntry? day) =>
+        day is null ? "–" : $"{day.Pnl:N2} ({day.Date:yyyy-MM-dd})";
 }
 
 <p><a asp-page="/Accounts/Index">&larr; Wszystkie konta</a></p>
@@ -17,6 +20,52 @@
     saldo aktualne: <strong>@account.CurrentBalance.ToString("N2")</strong>,
     liczba dni: @account.TradingDays
 </p>
+
+<h2>Statystyki</h2>
+
+@if (account.TradingDays == 0)
+{
+    <p>Statystyki pojawią się po dodaniu pierwszego wpisu.</p>
+}
+else
+{
+    <table class="table table-sm w-auto">
+        <tbody>
+            <tr>
+                <th>Łączny PnL</th>
+                <td class="text-end @PnlClass(account.TotalPnl)">@account.TotalPnl.ToString("N2")</td>
+            </tr>
+            <tr>
+                <th>Win rate</th>
+                <td class="text-end">@account.WinRate.ToString("N1")%</td>
+            </tr>
+            <tr>
+                <th>Średni dzień wygrany</th>
+                <td class="text-end @PnlClass(account.AverageWinningDay)">@account.AverageWinningDay.ToString("N2")</td>
+            </tr>
+            <tr>
+                <th>Średni dzień stratny</th>
+                <td class="text-end @PnlClass(account.AverageLosingDay)">@account.AverageLosingDay.ToString("N2")</td>
+            </tr>
+            <tr>
+                <th>Profit factor</th>
+                <td class="text-end">@(account.ProfitFactor?.ToString("N2") ?? "–")</td>
+            </tr>
+            <tr>
+                <th>Najlepszy dzień</th>
+                <td class="text-end">@DayText(account.BestDay)</td>
+            </tr>
+            <tr>
+                <th>Najgorszy dzień</th>
+                <td class="text-end">@DayText(account.WorstDay)</td>
+            </tr>
+            <tr>
+                <th>Maksymalny drawdown</th>
+                <td class="text-end">@account.MaxDrawdown.ToString("N2")</td>
+            </tr>
+        </tbody>
+    </table>
+}
 
 @if (Model.Error is not null)
 {
@@ -57,6 +106,7 @@ else
                 <th>Data</th>
                 <th class="text-end">PnL</th>
                 <th>Notatka</th>
+                <th></th>
             </tr>
         </thead>
         <tbody>
@@ -66,6 +116,13 @@ else
                     <td>@entry.Date.ToString("yyyy-MM-dd")</td>
                     <td class="text-end @PnlClass(entry.Pnl)">@entry.Pnl.ToString("N2")</td>
                     <td>@entry.Note</td>
+                    <td class="text-end">
+                        <form method="post" asp-page-handler="DeleteEntry" asp-route-id="@account.Id"
+                              asp-route-date="@entry.Date.ToString("yyyy-MM-dd")"
+                              onsubmit="return confirm('Usunąć wpis z tego dnia?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Usuń</button>
+                        </form>
+                    </td>
                 </tr>
             }
         </tbody>
