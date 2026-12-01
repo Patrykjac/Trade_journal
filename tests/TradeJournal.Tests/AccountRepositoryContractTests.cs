@@ -162,4 +162,19 @@ public abstract class AccountRepositoryContractTests
     {
         Assert.Throws<ArgumentNullException>(() => Repository.Update(null!));
     }
+
+        [Fact]
+    public void Update_PersistsRemovedEntries()
+    {
+        var account = new Account("Konto A", 1000m);
+        account.AddEntry(new DayEntry(new DateOnly(2025, 1, 10), 100m));
+        account.AddEntry(new DayEntry(new DateOnly(2025, 1, 11), 200m));
+        Repository.Add(account);
+
+        account.RemoveEntry(new DateOnly(2025, 1, 10));
+        Repository.Update(account);
+
+        var loaded = Repository.GetById(account.Id)!;
+        Assert.Equal(new DateOnly(2025, 1, 11), Assert.Single(loaded.Entries).Date);
+    }
 }

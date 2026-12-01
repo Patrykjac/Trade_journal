@@ -41,6 +41,15 @@ public class Account
 
         _entries.Add(entry);
     }
+
+        public bool RemoveEntry(DateOnly date)
+    {
+        var entry = _entries.FirstOrDefault(e => e.Date == date);
+
+        return entry is not null && _entries.Remove(entry);
+    }
+
+
     public int TradingDays => _entries.Count;
     public decimal TotalPnl => _entries.Sum(e => e.Pnl);
     public decimal CurrentBalance => StartingBalance + TotalPnl;
