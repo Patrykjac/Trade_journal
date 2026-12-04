@@ -1,4 +1,5 @@
 using TradeJournal.Core.Exceptions;
+using TradeJournal.Core.Rules;
 
 namespace TradeJournal.Core;
 
@@ -9,14 +10,15 @@ public class Account
     public Guid Id { get; }
     public string Name { get; }
     public decimal StartingBalance { get; }
+    public TopstepSize? Preset { get; }
     public IReadOnlyList<DayEntry> Entries => _entries;
 
-     public Account(string name, decimal startingBalance)
-        : this(Guid.NewGuid(), name, startingBalance)
+    public Account(string name, decimal startingBalance, TopstepSize? preset = null)
+        : this(Guid.NewGuid(), name, startingBalance, preset)
     {
     }
 
-    public Account(Guid id, string name, decimal startingBalance)
+    public Account(Guid id, string name, decimal startingBalance, TopstepSize? preset = null)
     {
         if (id == Guid.Empty)
             throw new InvalidAccountException("Identyfikator konta nie może być pusty.");
@@ -27,9 +29,14 @@ public class Account
         if (startingBalance <= 0)
             throw new InvalidAccountException("Saldo początkowe musi być większe od zera.");
 
+        if (preset is { } size && startingBalance != TopstepPreset.StartingBalance(size))
+            throw new InvalidAccountException(
+                $"Preset Topstep ({size}) wymaga salda początkowego {TopstepPreset.StartingBalance(size):N2}.");
+
         Id = id;
         Name = name.Trim();
         StartingBalance = startingBalance;
+        Preset = preset;
     }
 
     public void AddEntry(DayEntry entry)
@@ -42,13 +49,12 @@ public class Account
         _entries.Add(entry);
     }
 
-        public bool RemoveEntry(DateOnly date)
+    public bool RemoveEntry(DateOnly date)
     {
         var entry = _entries.FirstOrDefault(e => e.Date == date);
 
         return entry is not null && _entries.Remove(entry);
     }
-
 
     public int TradingDays => _entries.Count;
     public decimal TotalPnl => _entries.Sum(e => e.Pnl);
@@ -58,13 +64,16 @@ public class Account
         TradingDays == 0
             ? 0m
             : (decimal)_entries.Count(e => e.IsWinning) / TradingDays * 100m;
+
     public decimal AverageWinningDay => AveragePnl(e => e.IsWinning);
     public decimal AverageLosingDay => AveragePnl(e => e.IsLosing);
 
     public decimal GrossProfit => _entries.Where(e => e.IsWinning).Sum(e => e.Pnl);
     public decimal GrossLoss => _entries.Where(e => e.IsLosing).Sum(e => -e.Pnl);
+
     public decimal? ProfitFactor =>
-        GrossLoss == 0 ? null : GrossProfit/GrossLoss;
+        GrossLoss == 0 ? null : GrossProfit / GrossLoss;
+
     public DayEntry? BestDay => _entries.MaxBy(e => e.Pnl);
     public DayEntry? WorstDay => _entries.MinBy(e => e.Pnl);
 
@@ -73,7 +82,7 @@ public class Account
         var balance = StartingBalance;
         var curve = new List<EquityPoint>();
 
-        foreach(var entry in _entries.OrderBy(e => e.Date))
+        foreach (var entry in _entries.OrderBy(e => e.Date))
         {
             balance += entry.Pnl;
             curve.Add(new EquityPoint(entry.Date, balance));
