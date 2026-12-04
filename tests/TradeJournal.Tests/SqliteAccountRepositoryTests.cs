@@ -1,6 +1,7 @@
 using TradeJournal.Core;
 using TradeJournal.Core.Repositories;
 using TradeJournal.Data;
+using Microsoft.Data.Sqlite;
 
 namespace TradeJournal.Tests;
 
@@ -40,6 +41,30 @@ public class SqliteAccountRepositoryTests : AccountRepositoryContractTests, IDis
         Repository.Update(account);
 
         Assert.Single(Repository.GetById(account.Id)!.Entries);
+    }
+
+        [Fact]
+    public void Constructor_MigratesDatabaseCreatedWithoutPresetColumn()
+    {
+        var connectionString = $"Data Source={_path};Pooling=False";
+        var id = Guid.NewGuid();
+
+        using (var connection = new SqliteConnection(connectionString))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                "CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, starting_balance TEXT NOT NULL); " +
+                "CREATE TABLE day_entries (account_id TEXT NOT NULL, date TEXT NOT NULL, pnl TEXT NOT NULL, note TEXT NOT NULL, PRIMARY KEY (account_id, date)); " +
+                $"INSERT INTO accounts (id, name, starting_balance) VALUES ('{id}', 'Stare konto', '1000');";
+            command.ExecuteNonQuery();
+        }
+
+        var repository = new SqliteAccountRepository(connectionString);
+
+        var account = Assert.Single(repository.GetAll());
+        Assert.Equal("Stare konto", account.Name);
+        Assert.Null(account.Preset);
     }
 
     public void Dispose()

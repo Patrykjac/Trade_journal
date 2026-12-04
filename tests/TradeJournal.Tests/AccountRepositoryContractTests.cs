@@ -1,6 +1,7 @@
 using TradeJournal.Core;
 using TradeJournal.Core.Exceptions;
 using TradeJournal.Core.Repositories;
+using TradeJournal.Core.Rules;
 
 namespace TradeJournal.Tests;
 
@@ -176,5 +177,22 @@ public abstract class AccountRepositoryContractTests
 
         var loaded = Repository.GetById(account.Id)!;
         Assert.Equal(new DateOnly(2025, 1, 11), Assert.Single(loaded.Entries).Date);
+    }
+        [Fact]
+    public void Add_KeepsPreset()
+    {
+        var account = new Account("Topstep 50K", 50000m, TopstepSize.Size50K);
+        Repository.Add(account);
+
+        Assert.Equal(TopstepSize.Size50K, Repository.GetById(account.Id)!.Preset);
+    }
+
+    [Fact]
+    public void Add_KeepsMissingPresetAsNull()
+    {
+        var account = new Account("Zwykłe konto", 1000m);
+        Repository.Add(account);
+
+        Assert.Null(Repository.GetById(account.Id)!.Preset);
     }
 }

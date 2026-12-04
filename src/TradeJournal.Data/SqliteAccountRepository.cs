@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using TradeJournal.Core;
 using TradeJournal.Core.Exceptions;
 using TradeJournal.Core.Repositories;
+using TradeJournal.Core.Rules;
 
 namespace TradeJournal.Data;
 
@@ -31,10 +32,11 @@ public class SqliteAccountRepository : IAccountRepository
             throw new DuplicateAccountException(account.Name);
 
         Execute(connection, transaction,
-            "INSERT INTO accounts (id, name, starting_balance) VALUES ($id, $name, $balance)",
+            "INSERT INTO accounts (id, name, starting_balance, preset) VALUES ($id, $name, $balance, $preset)",
             ("$id", account.Id.ToString()),
             ("$name", account.Name),
-            ("$balance", FormatDecimal(account.StartingBalance)));
+            ("$balance", FormatDecimal(account.StartingBalance)),
+            ("$preset", account.Preset?.ToString() ?? (object)DBNull.Value));
 
         InsertEntries(connection, transaction, account);
 
@@ -94,7 +96,8 @@ public class SqliteAccountRepository : IAccountRepository
             CREATE TABLE IF NOT EXISTS accounts (
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
-                starting_balance TEXT NOT NULL
+                starting_balance TEXT NOT NULL,
+                preset TEXT
             )
             """);
 
@@ -107,17 +110,43 @@ public class SqliteAccountRepository : IAccountRepository
                 PRIMARY KEY (account_id, date)
             )
             """);
+
+        // Migracja: starsze bazy nie mają kolumny preset.
+        EnsureColumn(connection, "accounts", "preset", "TEXT");
+    }
+
+    // Nazwy tabeli i kolumny pochodzą z kodu (nie od użytkownika), bo parametry SQL
+    // nie mogą zastąpić identyfikatorów.
+    private static void EnsureColumn(
+        SqliteConnection connection, string table, string column, string definition)
+    {
+        var exists = false;
+
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = $"PRAGMA table_info({table})";
+            using var reader = command.ExecuteReader();
+
+            while (reader.Read())
+            {
+                if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase))
+                    exists = true;
+            }
+        }
+
+        if (!exists)
+            Execute(connection, null, $"ALTER TABLE {table} ADD COLUMN {column} {definition}");
     }
 
     private List<Account> LoadAll()
     {
         using var connection = OpenConnection();
 
-        var headers = new List<(Guid Id, string Name, decimal Balance)>();
+        var headers = new List<(Guid Id, string Name, decimal Balance, TopstepSize? Preset)>();
 
         using (var command = connection.CreateCommand())
         {
-            command.CommandText = "SELECT id, name, starting_balance FROM accounts";
+            command.CommandText = "SELECT id, name, starting_balance, preset FROM accounts";
             using var reader = command.ExecuteReader();
 
             while (reader.Read())
@@ -125,7 +154,8 @@ public class SqliteAccountRepository : IAccountRepository
                 headers.Add((
                     Guid.Parse(reader.GetString(0)),
                     reader.GetString(1),
-                    ParseDecimal(reader.GetString(2))));
+                    ParseDecimal(reader.GetString(2)),
+                    ReadPreset(reader, 3)));
             }
         }
 
@@ -133,7 +163,7 @@ public class SqliteAccountRepository : IAccountRepository
 
         foreach (var header in headers)
         {
-            var account = new Account(header.Id, header.Name, header.Balance);
+            var account = new Account(header.Id, header.Name, header.Balance, header.Preset);
 
             using var command = connection.CreateCommand();
             command.CommandText =
@@ -156,6 +186,14 @@ public class SqliteAccountRepository : IAccountRepository
         }
 
         return accounts;
+    }
+
+    private static TopstepSize? ReadPreset(SqliteDataReader reader, int ordinal)
+    {
+        if (reader.IsDBNull(ordinal))
+            return null;
+
+        return Enum.Parse<TopstepSize>(reader.GetString(ordinal));
     }
 
     private static void InsertEntries(
