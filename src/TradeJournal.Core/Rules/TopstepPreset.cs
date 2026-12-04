@@ -33,6 +33,14 @@ public static class TopstepPreset
         _ => throw Unknown(size)
     };
 
+    public static string DisplayName(TopstepSize size) => size switch
+    {
+        TopstepSize.Size50K => "Topstep 50K",
+        TopstepSize.Size100K => "Topstep 100K",
+        TopstepSize.Size150K => "Topstep 150K",
+        _ => throw Unknown(size)
+    };
+
     public static RuleEngine CreateCombineRules(TopstepSize size, bool withDailyLossLimit = false)
     {
         var rules = new List<IRule>
