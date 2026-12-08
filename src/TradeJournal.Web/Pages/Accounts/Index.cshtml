@@ -1,4 +1,5 @@
 @page "/"
+@using TradeJournal.Core.Rules
 @model TradeJournal.Web.Pages.Accounts.IndexModel
 @{
     ViewData["Title"] = "Konta";
@@ -21,6 +22,7 @@ else
         <thead>
             <tr>
                 <th>Nazwa</th>
+                <th>Zasady</th>
                 <th class="text-end">Saldo początkowe</th>
                 <th class="text-end">Saldo aktualne</th>
                 <th class="text-end">Dni</th>
@@ -32,6 +34,7 @@ else
             {
                 <tr>
                     <td><a asp-page="/Accounts/Details" asp-route-id="@account.Id">@account.Name</a></td>
+                    <td>@(account.Preset is { } preset ? TopstepPreset.DisplayName(preset) : "–")</td>
                     <td class="text-end">@account.StartingBalance.ToString("N2")</td>
                     <td class="text-end">@account.CurrentBalance.ToString("N2")</td>
                     <td class="text-end">@account.TradingDays</td>
@@ -50,8 +53,19 @@ else
         <input class="form-control" asp-for="Name" />
     </div>
     <div class="mb-3">
+        <label class="form-label" asp-for="PresetKey">Zasady konta</label>
+        <select class="form-select" asp-for="PresetKey">
+            <option value="">Brak (zwykłe konto)</option>
+            @foreach (var size in Enum.GetValues<TopstepSize>())
+            {
+                <option value="@size">@TopstepPreset.DisplayName(size)</option>
+            }
+        </select>
+    </div>
+    <div class="mb-3">
         <label class="form-label" asp-for="StartingBalanceText">Saldo początkowe</label>
         <input class="form-control" asp-for="StartingBalanceText" inputmode="decimal" />
+        <div class="form-text">Przy presecie Topstep saldo ustawia się automatycznie z rozmiaru konta.</div>
     </div>
     <button type="submit" class="btn btn-primary">Dodaj</button>
 </form>

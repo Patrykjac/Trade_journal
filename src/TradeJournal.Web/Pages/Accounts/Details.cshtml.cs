@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using TradeJournal.Core;
 using TradeJournal.Core.Exceptions;
 using TradeJournal.Core.Repositories;
+using TradeJournal.Core.Rules;
 
 namespace TradeJournal.Web.Pages.Accounts;
 
@@ -21,6 +22,10 @@ public class DetailsModel : PageModel
     public Account Account { get; private set; } = null!;
 
     public IReadOnlyList<DayEntry> Entries { get; private set; } = Array.Empty<DayEntry>();
+
+    public IReadOnlyList<RuleResult> RuleResults { get; private set; } = Array.Empty<RuleResult>();
+
+    public RuleStatus? OverallStatus { get; private set; }
 
     public string? Error { get; private set; }
 
@@ -100,6 +105,13 @@ public class DetailsModel : PageModel
 
         Account = account;
         Entries = account.Entries.OrderByDescending(e => e.Date).ToList();
+
+        if (account.Preset is { } size)
+        {
+            var engine = TopstepPreset.CreateCombineRules(size);
+            RuleResults = engine.Evaluate(account);
+            OverallStatus = engine.OverallStatus(account);
+        }
 
         return true;
     }

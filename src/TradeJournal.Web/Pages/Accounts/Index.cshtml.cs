@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using TradeJournal.Core;
 using TradeJournal.Core.Exceptions;
 using TradeJournal.Core.Repositories;
+using TradeJournal.Core.Rules;
 
 namespace TradeJournal.Web.Pages.Accounts;
 
@@ -25,6 +26,9 @@ public class IndexModel : PageModel
     [BindProperty]
     public string StartingBalanceText { get; set; } = string.Empty;
 
+    [BindProperty]
+    public string PresetKey { get; set; } = string.Empty;
+
     public void OnGet()
     {
         Accounts = _repository.GetAll();
@@ -32,14 +36,27 @@ public class IndexModel : PageModel
 
     public IActionResult OnPost()
     {
-        if (!MoneyParser.TryParse(StartingBalanceText, out var balance))
+        TopstepSize? preset = null;
+        decimal balance;
+
+        if (!string.IsNullOrEmpty(PresetKey))
+        {
+            if (!Enum.TryParse<TopstepSize>(PresetKey, out var size) || !Enum.IsDefined(size))
+            {
+                return ShowError("Nieznany preset konta.");
+            }
+
+            preset = size;
+            balance = TopstepPreset.StartingBalance(size);
+        }
+        else if (!MoneyParser.TryParse(StartingBalanceText, out balance))
         {
             return ShowError("Saldo początkowe musi być liczbą, np. 50000 lub 50000,50.");
         }
 
         try
         {
-            _repository.Add(new Account(Name, balance));
+            _repository.Add(new Account(Name, balance, preset));
             return RedirectToPage();
         }
         catch (Exception ex) when (ex is InvalidAccountException or DuplicateAccountException)

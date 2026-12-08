@@ -1,4 +1,5 @@
 @page "{id:guid}"
+@using TradeJournal.Core.Rules
 @model TradeJournal.Web.Pages.Accounts.DetailsModel
 @{
     var account = Model.Account;
@@ -9,6 +10,19 @@
 
     string DayText(TradeJournal.Core.DayEntry? day) =>
         day is null ? "–" : $"{day.Pnl:N2} ({day.Date:yyyy-MM-dd})";
+        string StatusClass(RuleStatus status) => status switch
+    {
+        RuleStatus.Ok => "success",
+        RuleStatus.Warning => "warning",
+        _ => "danger"
+    };
+
+    string StatusText(RuleStatus status) => status switch
+    {
+        RuleStatus.Ok => "W normie",
+        RuleStatus.Warning => "Uwaga",
+        _ => "Naruszona"
+    };
 }
 
 <p><a asp-page="/Accounts/Index">&larr; Wszystkie konta</a></p>
@@ -65,6 +79,48 @@ else
             </tr>
         </tbody>
     </table>
+}
+
+<h2>Reguły</h2>
+
+@if (account.Preset is null)
+{
+    <p>To konto nie ma zasad prop firmy. Zasady wybiera się przy zakładaniu konta.</p>
+}
+else
+{
+    var overall = Model.OverallStatus!.Value;
+
+    <p>
+        Zasady konta: <strong>@TopstepPreset.DisplayName(account.Preset.Value)</strong>,
+        status ogólny:
+        <span class="badge text-bg-@StatusClass(overall)">@StatusText(overall)</span>
+    </p>
+
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Reguła</th>
+                <th>Status</th>
+                <th>Opis</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var result in Model.RuleResults)
+            {
+                <tr>
+                    <td>@result.RuleName</td>
+                    <td><span class="badge text-bg-@StatusClass(result.Status)">@StatusText(result.Status)</span></td>
+                    <td>@result.Message</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <p class="text-muted small">
+        Reguły liczone są z dziennych wyników, więc to przybliżenie: Topstep monitoruje limit
+        w czasie rzeczywistym, razem z niezrealizowanym wynikiem.
+    </p>
 }
 
 @if (Model.Error is not null)
