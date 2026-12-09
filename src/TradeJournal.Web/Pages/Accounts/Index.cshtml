@@ -27,6 +27,7 @@ else
                 <th class="text-end">Saldo aktualne</th>
                 <th class="text-end">Dni</th>
                 <th class="text-end">Win rate</th>
+                <th></th>
             </tr>
         </thead>
         <tbody>
@@ -39,6 +40,12 @@ else
                     <td class="text-end">@account.CurrentBalance.ToString("N2")</td>
                     <td class="text-end">@account.TradingDays</td>
                     <td class="text-end">@account.WinRate.ToString("N1")%</td>
+                    <td class="text-end">
+                        <form method="post" asp-page-handler="Delete" asp-route-id="@account.Id"
+                              onsubmit="return confirm('Usunąć konto i wszystkie jego wpisy?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Usuń</button>
+                        </form>
+                    </td>
                 </tr>
             }
         </tbody>

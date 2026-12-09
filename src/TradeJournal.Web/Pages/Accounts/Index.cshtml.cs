@@ -65,6 +65,12 @@ public class IndexModel : PageModel
         }
     }
 
+    public IActionResult OnPostDelete(Guid id)
+    {
+        _repository.Remove(id);
+        return RedirectToPage();
+    }
+
     private IActionResult ShowError(string message)
     {
         Error = message;
