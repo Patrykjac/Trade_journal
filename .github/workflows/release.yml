@@ -30,6 +30,7 @@ jobs:
           --configuration Release
           --runtime win-x64
           --self-contained true
+          -p:Version=${GITHUB_REF_NAME#v}
           --output publish
 
       - name: Spakuj do ZIP
